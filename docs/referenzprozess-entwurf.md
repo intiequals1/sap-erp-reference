@@ -14,7 +14,7 @@ Der Ablauf ist ERP-neutral beschrieben. Die Zuordnung zu einem Produkt steht get
 |---|---|---|
 | Beginn / Ende | Bestellung an einen Lieferanten → Rechnung gebucht, offener Posten beim Lieferanten | Kundenauftrag → Faktura gebucht, offener Posten beim Kunden |
 | Schritte | Bestellung, Wareneingang, Rechnungsprüfung | Auftrag, Lieferung/Warenausgang, Faktura |
-| Buchungsbezug | Wareneingang: Bestand an Wareneingangs-/Rechnungsverrechnung (WE/RE); Rechnung: WE/RE-Verrechnung an Verbindlichkeit | Warenausgang: Umsatzkosten an Bestand; Faktura: Forderung an Umsatzerlöse |
+| Buchungsbezug | Wareneingang: Bestand an Wareneingangs-/Rechnungsverrechnung (WE/RE); Rechnung: WE/RE-Verrechnung (netto) und Vorsteuer an Verbindlichkeit (brutto) | Warenausgang: Umsatzkosten an Bestand; Faktura: Forderung an Umsatzerlöse |
 | Minimale Stammdaten | 1 Material, 1 Lieferant, 2 Werke, Sachkonten | 1 Material, 1 Kunde, 2 Werke, Preiskondition, Sachkonten |
 | Typische Abweichung zum Üben | Preis- oder Mengendifferenz zwischen Bestellung, Wareneingang und Rechnung | Preisfindung, Gutschrift |
 | Komplexität | gering bis mittel | mittel (Preisfindung, Versand) |
@@ -32,6 +32,14 @@ Begründung: kleinster Pfad mit beiden Seiten (Logistik und Finanzbuchhaltung), 
 - Kreditorenbuchhaltung (erfasst die Rechnung und vergleicht sie mit Bestellung und Wareneingang)
 - Prüfende Person (entscheidet bei einer Differenz und schreibt die Begründung; nicht dieselbe Person, die die Rechnung erfasst hat)
 - Controlling/Reporting (liest Ergebnis aus)
+
+### Trennung von Erfassung und Prüfung
+
+Wer eine Rechnung erfasst, entscheidet nicht über deren Differenz. So fällt ein Fehler oder Missbrauch eher auf, weil eine zweite Person hinsieht.
+
+- Die Rechnung hält fest, welche Rolle sie erfasst hat. Die Begründungsnotiz hält fest, welche Rolle geprüft hat.
+- Sind beide gleich, gilt der Fall als nicht geprüft und die Rechnung bleibt gesperrt.
+- Wer das Beispiel allein durchspielt, übernimmt beide Rollen nacheinander und vermerkt das in der Notiz.
 
 ### Zwei Werke
 
@@ -61,6 +69,19 @@ Im Beispiel gilt keine Toleranz: Jede Differenz wird geprüft. Reale Systeme erl
 | Entscheidung | angenommen, Korrektur angefordert, zurückgewiesen |
 | Geprüft von / am | Rolle (kein Personenname) und Datum |
 
+### Buchungen mit Vorsteuer
+
+Das Beispiel rechnet mit 20 % Umsatzsteuer (Normalsteuersatz in Österreich). Die Firma darf die Vorsteuer abziehen. Vorsteuer ist die Umsatzsteuer, die der Lieferant verrechnet und die das Finanzamt der Firma gutschreibt.
+
+Beispiel ohne Differenz: 10 Stück zu 100,00 EUR netto.
+
+| Schritt | Soll | Haben |
+|---|---|---|
+| Wareneingang | Bestand 1.000,00 | WE/RE-Verrechnung 1.000,00 |
+| Rechnung | WE/RE-Verrechnung 1.000,00; Vorsteuer 200,00 | Verbindlichkeit 1.200,00 |
+
+Danach steht das WE/RE-Konto auf null, und die Verbindlichkeit entspricht dem Rechnungsbetrag. Beim Wareneingang fällt keine Steuerbuchung an. Verglichen werden Bestellung, Wareneingang und Rechnung mit Nettobeträgen.
+
 ### Minimales Datenmodell
 
 | Objekt | Pflichtfelder (Entwurf) | Beziehung |
@@ -70,13 +91,14 @@ Im Beispiel gilt keine Toleranz: Jede Differenz wird geprüft. Reale Systeme erl
 | Lieferant | Nummer, Name (fiktiv), Land, Zahlungsbedingung, Abstimmkonto | erhält Bestellung, stellt Rechnung |
 | Bestellung | Lieferant; je Position: Material, Menge, Preis, Werk | Basis für Wareneingang und Rechnung |
 | Wareneingang | Bestellbezug mit Position, Werk, Menge, Buchungsdatum | erzeugt Bestands- und WE/RE-Buchung |
-| Rechnung | Bestellbezug mit Position, Betrag, Menge, Rechnungsdatum, Prüfstatus | gleicht WE/RE aus, erzeugt Verbindlichkeit |
+| Rechnung | Bestellbezug mit Position, Menge, Nettobetrag, Steuersatz, Steuerbetrag, Bruttobetrag, Rechnungsdatum, erfasst von (Rolle), Prüfstatus | gleicht WE/RE aus, erzeugt Verbindlichkeit |
 | Begründungsnotiz | siehe Tabelle oben | gehört zu genau einer Differenz |
-| Sachkonten | Bestand, WE/RE-Verrechnung, Verbindlichkeiten, Preisdifferenz | Ziel der Buchungen |
+| Sachkonten | Bestand, WE/RE-Verrechnung, Vorsteuer, Verbindlichkeiten, Preisdifferenz | Ziel der Buchungen |
 
 ### Erwartetes Reporting
 
-- Offene Posten je Lieferant nach Rechnungsbuchung
+- Offene Posten je Lieferant nach Rechnungsbuchung (brutto)
+- Summe der Vorsteuer aus den gebuchten Rechnungen
 - Saldo WE/RE-Verrechnungskonto (Soll: null bei identischen Mengen und Preisen)
 - Menge und Bestandswert des Materials je Werk nach Wareneingang
 - Liste der Differenzen mit Prüfstatus und Begründungsnotiz
@@ -114,7 +136,7 @@ Die übrigen Zuordnungen, auch die deutschen Bezeichnungen, sind nicht einzeln b
 
 - Verkauf, Produktion, Disposition, Chargen, Serialnummern
 - Umlagerung zwischen Werken, mehrere Firmen
-- Steuer-Sonderfälle, Fremdwährung, Skonto
+- Steuer-Sonderfälle (z. B. innergemeinschaftlicher Erwerb, Übergang der Steuerschuld, andere Steuersätze), Fremdwährung, Skonto
 - Freigabe-Workflows, Automatisierung, KI-gestützte Belegerfassung
 - Einrichtungsdetails der ERP-Produkte und echte Systeme, Lizenzen oder Kundendaten
 
